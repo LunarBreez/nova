@@ -1,0 +1,8 @@
+# Build reproductible : ahash (tiré par gpui, donc par nova-gui seulement)
+# tire ses clés de hachage au hasard à la compilation, via const-random. Deux
+# compilations des mêmes sources donneraient deux binaires différents. La
+# graine est fixée : les clés sont les mêmes à chaque build. Elles ne servent
+# qu'à des tables internes à l'interface, jamais au relevé ni à ses
+# empreintes. La commande `nova` ne dépend pas de const-random.
+[env]
+CONST_RANDOM_SEED = "nova"

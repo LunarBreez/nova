@@ -47,3 +47,33 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo build --locked
       - run: cargo test --locked
+
+  # Garde-fous : un contrôle qu'on n'a jamais vu échouer ne prouve rien. Le
+  # test fabrique des builds qui dépendent du chemin, du hasard, de l'heure ou
+  # du poste, et vérifie que le contrôle de reproductibilité les refuse.
+  gardes:
+    name: Garde-fous
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Le contrôle de reproductibilité refuse un build non déterministe
+        run: script/ci/tests/test-check-reproducible-build.sh
+
+  # Build reproductible : le binaire release `nova` est compilé deux fois, sur
+  # place puis depuis une copie des fichiers suivis dans un autre dossier,
+  # chaque fois de zéro. Les deux binaires doivent être identiques octet pour
+  # octet et ne porter aucun chemin du runner. Pas de cache : une compilation
+  # reprise d'un cache ne prouverait rien.
+  reproductible:
+    name: Build reproductible (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Deux compilations, un seul binaire
+        run: script/ci/check-reproducible-build.sh
