@@ -37,6 +37,10 @@ cargo build --release          # la commande : target/release/nova
 cargo build --release -p nova-gui   # l'interface gpui, sur demande
 ```
 
+Pour un binaire à livrer : `script/build-release.sh`, la même compilation avec
+les chemins du poste ramenés à des préfixes fixes (voir « Build
+reproductible »).
+
 La commande n'a aucune dépendance système. L'interface s'appuie sur
 [gpui](https://www.gpui.rs/) et demande ses bibliothèques (Vulkan, X11 ou
 Wayland, xkbcommon).
@@ -107,6 +111,47 @@ nova-gui [--no-files] [--start] [DOSSIER]
 - **Outils système de confiance** : les rares outils appelés (`systemctl`,
   `rpm`) sont cherchés dans les répertoires système, jamais dans `PATH`.
 
+## Build reproductible
+
+Les mêmes sources donnent le même exécutable, octet pour octet, quels que
+soient le dossier où le dépôt est cloné et le compte qui compile.
+
+```bash
+script/build-release.sh                 # la commande, reproductible
+script/build-release.sh -p nova-gui     # l'interface, reproductible
+script/ci/check-reproducible-build.sh   # deux compilations, empreintes comparées
+```
+
+Ce qui le permet :
+
+- la toolchain figée (`rust-toolchain.toml`) et le `Cargo.lock`, qui porte
+  l'empreinte de chaque dépendance ;
+- les chemins absolus que rustc inscrit dans le binaire, ramenés à `/nova`,
+  `/cargo` et `/rustc` par `script/build-release.sh` : sans cela, le binaire
+  porte le chemin de `~/.cargo` de qui l'a compilé ;
+- la graine de `const-random` fixée dans `.cargo/config.toml` : sans elle,
+  `ahash` (tiré par gpui) tire ses clés au hasard à chaque compilation de
+  l'interface.
+
+`script/ci/check-reproducible-build.sh` compile deux fois de zéro, sur place
+puis depuis une copie des fichiers suivis dans un autre dossier, refuse deux
+binaires différents et refuse un binaire qui porte un chemin du poste. La CI
+le lance à chaque push pour `nova` (job « Build reproductible »), et son test
+(`script/ci/tests/test-check-reproducible-build.sh`) l'éprouve sur des builds
+qui dépendent du chemin, du hasard, de l'heure ou du poste.
+
+Limites :
+
+- le système qui compile n'est pas fixé par le dépôt : l'éditeur de liens
+  vient de la machine (image `ubuntu-24.04` en CI), et une autre image peut
+  donner un autre binaire ;
+- `nova-gui` se vérifie à la main
+  (`ARTIFACT=release/nova-gui script/ci/check-reproducible-build.sh -p nova-gui`),
+  pas en CI, qui ne construit pas l'interface ;
+- seul Linux est prouvé : ni Windows ni macOS ;
+- les dépendances viennent de crates.io, vérifiées contre le `Cargo.lock` :
+  elles ne sont pas vendorisées dans le dépôt.
+
 ## Format
 
 Le format du relevé est décrit dans [docs/FORMAT.md](docs/FORMAT.md) et par le
@@ -145,6 +190,8 @@ conversations d'une matrice.
 cargo fmt --all --check
 cargo clippy --all-targets -- -D warnings
 cargo test
+script/ci/tests/test-check-reproducible-build.sh
+script/ci/check-reproducible-build.sh   # deux compilations release, un seul binaire
 ```
 
 Le schéma versionné est vérifié par les tests ; après un changement du
